@@ -231,6 +231,46 @@ class TestSpfDnsLookupProcessor(TestCase):
             [call('example.com', 'TXT'), call('_spf.example.com', 'TXT')]
         )
 
+    @patch('dns.resolver.resolve')
+    def test_check_dns_lookups_terms(self, resolver_mock):
+        processor = SpfDnsLookupProcessor('test')
+
+        def check(value):
+            return processor.check_dns_lookups('unit.tests.', [value])
+
+        # with and without a qualifier, a value, or a prefix length
+        self.assertEqual(
+            8,
+            check(
+                'v=spf1 a +a ~a:foo.tests a/24 mx ?mx -mx:foo.tests exists:foo.tests -all'
+            ),
+        )
+        # none of these need a lookup
+        self.assertEqual(
+            0, check('v=spf1 ip4:1.2.3.4 +ip6:2606::1 exp=foo.tests all')
+        )
+
+        # include is followed with a qualifier too
+        txt_value_mock = MagicMock()
+        txt_value_mock.to_text.return_value = '"v=spf1 +mx -all"'
+        resolver_mock.return_value = [txt_value_mock]
+        self.assertEqual(2, check('v=spf1 ?include:foo.tests -all'))
+        resolver_mock.assert_called_once_with('foo.tests', 'TXT')
+
+        # 10 is fine, 11 is not, no matter where the last one is
+        ten = 'v=spf1' + ' mx' * 10
+        self.assertEqual(10, check(ten))
+        for value in (
+            f'{ten} +a -all',
+            f'{ten} a',
+            f'{ten} redirect=foo.tests',
+        ):
+            with self.assertRaises(SpfDnsLookupException):
+                check(value)
+
+        with self.assertRaises(SpfValueException):
+            check('v=spf1 ?ptr -all')
+
     def test_processor_with_long_txt_value(self):
         processor = SpfDnsLookupProcessor('test')
         zone = Zone('unit.tests.', [])
