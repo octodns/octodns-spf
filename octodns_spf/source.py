@@ -34,7 +34,7 @@ def _parse_spf(value):
         raise SpfException(f'Unrecognized SPF value: "{value}"')
 
     for piece in pieces[1:]:
-        if 'all' in piece:
+        if piece.lstrip('+-~?') == 'all':
             soft_fail = piece.startswith('~')
             continue
         mechinism, v = piece.split(':', 1)
