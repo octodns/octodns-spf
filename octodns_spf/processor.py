@@ -2,6 +2,7 @@
 #
 #
 
+import re
 from logging import getLogger
 from typing import List, Optional
 
@@ -73,19 +74,23 @@ class SpfDnsLookupProcessor(BaseProcessor):
         terms = spf[len('v=spf1 ') :].split(' ')
 
         for term in terms:
-            if lookups > 10:
-                raise SpfDnsLookupException(
-                    f"{fqdn} exceeds the 10 DNS lookup limit in the SPF record"
-                )
+            # Mechanisms can have a qualifier and a value, e.g. `+mx`, `~a:foo`,
+            # `a/24`, or `redirect=foo`
+            term = term.lstrip('+-~?')
+            name = re.split('[:/=]', term, maxsplit=1)[0]
 
-            if term.startswith('ptr'):
+            if name == 'ptr':
                 raise SpfValueException(
                     f"{fqdn} uses the deprecated ptr mechanism"
                 )
 
             # These mechanisms cost one DNS lookup each
-            if term.startswith(('a', 'mx', 'exists:', 'redirect', 'include:')):
+            if name in ('a', 'mx', 'exists', 'redirect', 'include'):
                 lookups += 1
+                if lookups > 10:
+                    raise SpfDnsLookupException(
+                        f"{fqdn} exceeds the 10 DNS lookup limit in the SPF record"
+                    )
 
             # The include mechanism can result in further lookups after resolving the DNS record
             if term.startswith('include:'):
