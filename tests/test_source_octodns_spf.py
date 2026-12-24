@@ -170,6 +170,17 @@ class TestSpfSource(TestCase):
         )
         self.assertEqual(([], [], [], [], [], [], None), _parse_spf('v=spf1'))
 
+    def test_spf_parse_all_in_value(self):
+        # `all` is only a mechinism on its own, not when it's part of a value
+        self.assertEqual(
+            (['small.tests'], [], [], [], ['mail.firewall.tests'], [], True),
+            _parse_spf('v=spf1 a:small.tests include:mail.firewall.tests ~all'),
+        )
+        self.assertEqual(
+            ([], [], [], [], ['mail.firewall.tests'], [], None),
+            _parse_spf('v=spf1 include:mail.firewall.tests'),
+        )
+
     def test_spf_parse_unknown_mechinism(self):
         with self.assertRaises(SpfException) as ctx:
             _parse_spf('v=spf1 unknown:thing -all')
