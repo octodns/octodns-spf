@@ -1,3 +1,8 @@
+## 1.1.0 - 2026-12-31
+
+Minor:
+* Modernize packaging: move build metadata from setup.py into pyproject.toml, remove setup.py; require Python >=3.10 - [#41](https://github.com/octodns/octodns-spf/pull/41)
+
 ## v1.0.0 - 2025-05-04 - Long overdue 1.0
 
 * Removes SPF record support
